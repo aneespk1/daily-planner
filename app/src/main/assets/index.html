@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2457d6">
+<title>Daily Planner</title>
+<style>
+/* VOICE: calm, practical, a tool you open twenty times a day
+   IDEA: a pocket day-planner page — the day's date as the masthead, tasks as ruled lines
+   PICTURE: the live task list itself, under a big date and a progress ring
+   COLOUR and TYPE: white / near-black, one ink-blue accent; priorities red, amber, slate; system sans
+   LAYOUT: single column up to 640px, sticky bottom tab bar, bottom sheets for forms */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1115);--card:light-dark(#f4f5f7,#191c22);--line:light-dark(#e3e5ea,#2a2e36);
+--ink:light-dark(#16181d,#eceef2);--mute:light-dark(#69707d,#9aa1ad);--acc:light-dark(#2457d6,#6b93ff);
+--accInk:#fff;--hi:#e0443e;--md:#e3a008;--lo:#8a94a6;--ok:light-dark(#1f8a4c,#43c07a);--sheet:light-dark(#fff,#1b1e25)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 18px) 16px calc(96px + env(safe-area-inset-bottom))}
+.view{display:none}.view.on{display:block}
+/* masthead */
+.mast{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+.mast h1{font-size:clamp(28px,8vw,40px);line-height:1.05;margin:0;letter-spacing:-.02em}
+.mast .sub{color:var(--mute);font-size:15px}
+.ring{flex:none;margin-left:auto;width:64px;height:64px;position:relative}
+.ring svg{width:64px;height:64px;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:14px}
+.dnav{display:flex;gap:8px;align-items:center;margin:10px 0 18px}
+.chip{min-height:40px;padding:0 14px;border-radius:20px;background:var(--card);font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.chip.on{background:var(--acc);color:var(--accInk)}
+.ib{width:40px;height:40px;border-radius:20px;background:var(--card);display:grid;place-items:center}
+.ib svg,.chip svg{width:18px;height:18px}
+ .cal{background:var(--card);border-radius:18px;padding:10px;margin:12px 0 6px}
+.calh{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.calh b{font-size:16px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.calh .ib{background:var(--bg);width:38px;height:38px}
+.calh .chip{background:var(--bg);min-height:36px}.calh .chip.on{background:var(--acc)}
+#calToggle svg{transition:transform .2s}.cal.open #calToggle svg{transform:rotate(180deg)}
+.calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.calg.dow span{text-align:center;font-size:12px;font-weight:600;color:var(--mute);padding:2px 0}
+.cd{height:46px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-weight:600;font-size:15px}
+.cd.out{color:var(--mute);opacity:.5}
+.cd.today{box-shadow:inset 0 0 0 2px var(--acc);color:var(--acc)}
+.cd.sel{background:var(--acc);color:var(--accInk)}
+.cd i{width:6px;height:6px;border-radius:3px;background:transparent}
+.cd i.pend{background:var(--acc)}.cd i.ok{background:var(--ok)}.cd i.miss{background:var(--hi)}
+.cd.sel i{background:var(--accInk)!important}
+.legend{display:flex;gap:12px;justify-content:center;font-size:12px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:6px;height:6px;border-radius:3px;margin-right:4px;vertical-align:1px}
+h2{font-size:13px;color:var(--mute);font-weight:600;margin:22px 0 8px;display:flex;justify-content:space-between;align-items:center}
+/* tasks */
+.list{display:flex;flex-direction:column;gap:8px}
+.task{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:10px 6px 10px 12px;border-left:4px solid var(--lo);transition:opacity .2s}
+.task.p1{border-left-color:var(--hi)}.task.p2{border-left-color:var(--md)}
+.task.done .tt{text-decoration:line-through;color:var(--mute)}.task.done,.task.skipped{opacity:.62}
+.chk{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--mute);display:grid;place-items:center}
+.chk svg{width:16px;height:16px;opacity:0}
+.done .chk{background:var(--ok);border-color:var(--ok);color:#fff}.done .chk svg{opacity:1}
+.tb{flex:1;min-width:0}
+.tt{font-weight:600;overflow-wrap:anywhere}
+.meta{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.meta svg{width:13px;height:13px;vertical-align:-2px}
+.tag{font-size:12px;font-weight:600;padding:1px 8px;border-radius:10px;background:var(--bg)}
+.more{flex:none;width:44px;height:44px;display:grid;place-items:center;color:var(--mute)}
+.more svg{width:20px;height:20px}
+.empty{text-align:center;color:var(--mute);padding:36px 12px;border:1.5px dashed var(--line);border-radius:16px}
+.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+.ovd{display:flex;gap:8px;align-items:center}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;background:var(--acc);color:var(--accInk);font-weight:700}
+.btn.sec{background:var(--card);color:var(--ink)}.btn.sm{min-height:34px;padding:0 12px;font-size:13px;border-radius:10px}
+.btn.danger{background:transparent;color:var(--hi);border:1.5px solid var(--hi)}
+/* fab + tabs */
+.fab{position:fixed;right:max(16px,calc(50% - 304px));bottom:calc(80px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:18px;background:var(--acc);color:var(--accInk);display:grid;place-items:center;box-shadow:0 8px 24px rgb(36 87 214 / .35);z-index:5}
+.fab svg{width:26px;height:26px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav.tabs button{flex:1;max-width:213px;height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;color:var(--mute);font-weight:600}
+nav.tabs button svg{width:22px;height:22px}
+nav.tabs button.on{color:var(--acc)}
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgb(0 0 0 / .4);opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--sheet);border-radius:22px 22px 0 0;padding:10px 18px calc(20px + env(safe-area-inset-bottom));transform:translateY(105%);visibility:hidden;transition:transform .25s ease,visibility 0s .25s;z-index:11;max-height:92vh;overflow:auto}
+.sheet.on{transform:none;visibility:visible;transition:transform .25s ease}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 12px}
+.sheet h3{margin:0 0 14px;font-size:20px}
+label.f{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:12px 0 6px}
+.in{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:16px}
+textarea.in{min-height:70px;resize:vertical}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-height:42px;border-radius:12px;background:var(--card);font-weight:600;font-size:14px;padding:0 10px;border:1.5px solid transparent}
+.seg button.on{border-color:var(--acc);color:var(--acc);background:var(--bg)}
+.seg.pri button[data-v="1"].on{border-color:var(--hi);color:var(--hi)}
+.seg.pri button[data-v="2"].on{border-color:var(--md);color:var(--md)}
+.seg.pri button[data-v="3"].on{border-color:var(--lo);color:var(--lo)}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.days button{min-height:40px;border-radius:10px;background:var(--card);font-weight:700;font-size:13px}
+.days button.on{background:var(--acc);color:var(--accInk)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.acts{display:flex;gap:10px;margin-top:20px}.acts .btn{flex:1}
+.alist button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 6px;border-bottom:1px solid var(--line);font-weight:600;text-align:left}
+.alist button:last-child{border:0}.alist svg{width:20px;height:20px;color:var(--mute)}
+.alist .red{color:var(--hi)}.alist .red svg{color:var(--hi)}
+.ext{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 8px}
+/* stats/history */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--card);border-radius:14px;padding:12px}
+.stat b{display:block;font-size:clamp(22px,6vw,30px);line-height:1.1}
+.stat span{font-size:12px;color:var(--mute)}
+.bars{display:flex;flex-direction:column;gap:6px;background:var(--card);border-radius:14px;padding:12px}
+.bar{display:grid;grid-template-columns:52px minmax(0,1fr) 42px;gap:8px;align-items:center;font-size:13px}
+.bar i{display:block;height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.bar i u{display:block;height:100%;background:var(--acc);text-decoration:none}
+.bar em{font-style:normal;text-align:right;color:var(--mute);white-space:nowrap}
+.day{background:var(--card);border-radius:14px;padding:12px;margin-bottom:8px}
+.day h4{margin:0 0 6px;font-size:15px;display:flex;justify-content:space-between}
+.day h4 span{color:var(--mute);font-weight:600;font-size:13px}
+.hl{display:flex;gap:8px;align-items:baseline;font-size:14px;padding:3px 0}
+.hl .s{flex:none;font-size:12px;font-weight:700;width:62px}
+.s.done{color:var(--ok)}.s.missed{color:var(--hi)}.s.skipped,.s.moved{color:var(--md)}.s.open{color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 10px 10px 16px;border-radius:14px;display:flex;gap:14px;align-items:center;opacity:0;pointer-events:none;transition:.2s;z-index:20;max-width:calc(100% - 32px);font-size:14px}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{color:var(--acc);font-weight:800;min-height:34px;padding:0 8px;filter:brightness(1.4)}
+.note{font-size:13px;color:var(--mute);margin:8px 0}
+.warn{background:#fff3cd;color:#664d03;padding:10px 12px;border-radius:12px;font-size:13px;margin-bottom:12px;display:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div class="warn" id="warn">Storage isn't available here, so your tasks will reset when this page closes. Use the Android app to keep them.</div>
+
+  <section class="view on" id="v-today">
+    <div class="mast">
+      <div><h1 id="dTitle">Today</h1><div class="sub" id="dSub"></div></div>
+      <div class="ring" aria-label="progress"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="var(--line)" stroke-width="7"/><circle id="ringArc" cx="32" cy="32" r="27" fill="none" stroke="var(--acc)" stroke-width="7" stroke-linecap="round" stroke-dasharray="169.6" stroke-dashoffset="169.6" style="transition:stroke-dashoffset .4s"/></svg><b id="ringTxt">0/0</b></div>
+    </div>
+    <div class="cal" id="cal">
+      <div class="calh">
+        <button class="ib" id="calPrev" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <b id="calTitle"></b>
+        <button class="ib" id="calNext" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button class="chip" id="todayChip" style="margin-left:auto">Today</button>
+        <button class="ib" id="calToggle" aria-label="Show full month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      </div>
+      <div class="calg dow" id="calDow"></div>
+      <div class="calg" id="calGrid"></div>
+      <div class="legend"><span><i style="background:var(--acc)"></i>Planned</span><span><i style="background:var(--ok)"></i>All done</span><span><i style="background:var(--hi)"></i>Missed</span></div>
+    </div>
+    <div id="overdue"></div>
+    <div id="dayList"></div>
+  </section>
+
+  <section class="view" id="v-rec">
+    <div class="mast"><div><h1>Recurring</h1><div class="sub">Tasks that repeat on a schedule</div></div></div>
+    <div id="recList" style="margin-top:16px"></div>
+  </section>
+
+  <section class="view" id="v-hist">
+    <div class="mast"><div><h1>History</h1><div class="sub">How your days went</div></div></div>
+    <div class="stats" id="stats" style="margin-top:16px"></div>
+    <h2>Last 14 days</h2>
+    <div class="bars" id="bars"></div>
+    <h2>Day by day</h2>
+    <div id="days"></div>
+    <button class="btn sec" id="moreDays" style="width:100%">Show older days</button>
+    <h2>Backup &amp; data</h2>
+    <div class="day">
+      <p class="note" style="margin-top:0">Copy a backup and keep it somewhere safe (notes, email to yourself). Paste it back to restore.</p>
+      <div class="acts" style="margin-top:0;flex-wrap:wrap">
+        <button class="btn sec" id="bkCopy">Copy backup</button>
+        <button class="btn sec" id="bkRestore">Restore</button>
+        <button class="btn danger" id="wipe">Erase all</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<button class="fab" id="fab" aria-label="Add task"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+
+<nav class="tabs">
+  <button class="on" data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>Today</button>
+  <button data-v="rec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></svg>Recurring</button>
+  <button data-v="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>History</button>
+</nav>
+
+<div class="scrim" id="scrim"></div>
+
+<div class="sheet" id="sEdit" role="dialog" aria-label="Task">
+  <div class="grab"></div>
+  <h3 id="eTitle">New task</h3>
+  <form id="eForm" autocomplete="off">
+    <input class="in" id="fTitle" placeholder="What needs doing?" maxlength="120" required>
+    <label class="f">Priority</label>
+    <div class="seg pri" id="fPri"><button type="button" data-v="1">High</button><button type="button" data-v="2">Medium</button><button type="button" data-v="3">Low</button></div>
+    <label class="f">Repeat</label>
+    <div class="seg" id="fType"><button type="button" data-v="once">Just once</button><button type="button" data-v="rec">Recurring</button></div>
+    <div id="recBox" style="display:none">
+      <label class="f">On these days</label>
+      <div class="days" id="fDays"></div>
+      <div class="seg" style="margin-top:8px"><button type="button" class="btn sm sec" data-preset="all">Every day</button><button type="button" class="btn sm sec" data-preset="wk">Weekdays</button><button type="button" class="btn sm sec" data-preset="we">Weekends</button></div>
+    </div>
+    <div class="row2">
+      <div><label class="f" id="dateLbl">Date</label><input type="date" class="in" id="fDate" required></div>
+      <div><label class="f">Time (optional)</label><input type="time" class="in" id="fTime"></div>
+    </div>
+    <label class="f">Notes</label>
+    <textarea class="in" id="fNotes" maxlength="500" placeholder="Details, links, anything"></textarea>
+    <div class="acts"><button type="button" class="btn sec" data-close>Cancel</button><button class="btn" type="submit">Save</button></div>
+  </form>
+</div>
+
+<div class="sheet" id="sAct" role="dialog" aria-label="Task actions">
+  <div class="grab"></div>
+  <h3 id="aTitle"></h3>
+  <div class="note" id="aMeta"></div>
+  <label class="f">Extend time</label>
+  <div class="ext"><button class="btn sm sec" data-ext="15">+15 min</button><button class="btn sm sec" data-ext="30">+30 min</button><button class="btn sm sec" data-ext="60">+1 hour</button></div>
+  <div style="display:flex;gap:8px"><input type="time" class="in" id="aTime" aria-label="New time"><button class="btn sm" id="aSetTime" style="min-height:46px">Set</button></div>
+  <div class="alist" style="margin-top:10px" id="aList"></div>
+</div>
+
+<div class="sheet" id="sText" role="dialog" aria-label="Backup">
+  <div class="grab"></div>
+  <h3 id="tTitle">Backup</h3>
+  <textarea class="in" id="tArea" style="min-height:180px;font-size:13px;font-family:ui-monospace,monospace"></textarea>
+  <div class="note" id="tNote"></div>
+  <div class="acts"><button class="btn sec" data-close>Close</button><button class="btn" id="tGo">Copy</button></div>
+</div>
+
+<div class="sheet" id="sConfirm" role="dialog" aria-label="Confirm">
+  <div class="grab"></div>
+  <h3 id="cTitle"></h3>
+  <div class="note" id="cBody"></div>
+  <div class="acts"><button class="btn sec" data-close>Cancel</button><button class="btn" id="cGo" style="background:var(--hi)">Confirm</button></div>
+</div>
+
+<div class="toast" id="toast"><span id="toastTxt"></span><button id="toastUndo">Undo</button></div>
+
+<script>
+{
+const KEY='dailyPlanner.v1';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ICON={
+ check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+ dots:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+ clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+ rep:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></svg>',
+ note:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h9"/></svg>',
+ next:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h12M13 6l6 6-6 6"/></svg>',
+ edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>',
+ del:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+ pause:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg>',
+ play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5l12 7-12 7z"/></svg>',
+ undo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>'
+};
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], PRI={1:'High',2:'Medium',3:'Low'};
+
+/* ---------- dates ---------- */
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
+const today=()=>iso(new Date());
+const dow=s=>parse(s).getDay();
+const fmtLong=s=>parse(s).toLocaleDateString(undefined,{weekday:'long'});
+const fmtShort=s=>parse(s).toLocaleDateString(undefined,{day:'numeric',month:'short'});
+const fmtMed=s=>parse(s).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+const fmtTime=t=>{if(!t)return'';let[h,m]=t.split(':').map(Number);const ap=h>=12?'PM':'AM';h=h%12||12;return `${h}:${pad(m)} ${ap}`};
+const addMin=(t,n)=>{let base=t;if(!base){const d=new Date();base=`${pad(d.getHours())}:${pad(d.getMinutes())}`}let[h,m]=base.split(':').map(Number);let x=Math.min(h*60+m+n,23*60+59);return `${pad(Math.floor(x/60))}:${pad(x%60)}`};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+/* ---------- state ---------- */
+let S={v:1,tasks:[],recs:{}}, storageOK=true;
+function load(){try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r);localStorage.setItem(KEY+'.t','1')}catch(e){storageOK=false}S.tasks=S.tasks||[];S.recs=S.recs||{}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){storageOK=false;$('#warn').style.display='block'}}
+let undoSnap=null,toastT;
+function snap(){undoSnap=JSON.stringify(S)}
+function toast(msg,undo=true){$('#toastTxt').textContent=msg;$('#toastUndo').style.display=undo?'':'none';$('#toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('on'),4500)}
+$('#toastUndo').onclick=()=>{if(undoSnap){S=JSON.parse(undoSnap);undoSnap=null;save();render()}$('#toast').classList.remove('on')};
+
+/* ---------- model ---------- */
+const getT=id=>S.tasks.find(t=>t.id===id);
+const rk=(id,d)=>id+'|'+d;
+const inGap=(t,d)=>(t.gaps||[]).some(([a,b])=>d>=a&&(!b||d<=b));
+function recOn(t,d){return t.type==='rec'&&d>=t.date&&(!t.deleted||d<t.deleted)&&t.days.includes(dow(d))&&!inGap(t,d)}
+/* instances scheduled on a day: {t, d, status, time} */
+function instances(d){
+  const T=today(),out=[];
+  for(const t of S.tasks){
+    if(t.type==='once'){
+      if(t.deleted||t.date!==d)continue;
+      out.push({t,d,time:t.time,status:t.status==='done'?'done':(d<T?'missed':'open')});
+    }else if(recOn(t,d)){
+      const r=S.recs[rk(t.id,d)]||{};
+      out.push({t,d,time:r.time??t.time,status:r.s||(d<T?'missed':'open')});
+    }
+  }
+  return out;
+}
+/* once-tasks moved away from a day (for history) */
+function movedFrom(d){const o=[];for(const t of S.tasks){if(t.type!=='once'||t.deleted)continue;for(const m of t.moves||[])if(m.from===d)o.push({t,d,status:'moved',to:m.to})}return o}
+const order={open:0,missed:0,skipped:1,moved:1,done:2};
+function sortI(a){return a.sort((x,y)=>order[x.status]-order[y.status]||x.t.pri-y.t.pri||(x.time||'99').localeCompare(y.time||'99')||x.t.title.localeCompare(y.t.title))}
+function dayScore(d){const i=instances(d);const n=i.length,done=i.filter(x=>x.status==='done').length;return{n,done}}
+
+/* ---------- actions ---------- */
+function setStatus(t,d,s){
+  if(t.type==='once'){t.status=s==='done'?'done':'open';t.doneAt=s==='done'?Date.now():null}
+  else{const k=rk(t.id,d),r=S.recs[k]||{};if(s==='open'){delete r.s;delete r.at}else{r.s=s;r.at=Date.now()}if(Object.keys(r).length)S.recs[k]=r;else delete S.recs[k]}
+}
+function toggle(id,d){const t=getT(id);const cur=instances(d).find(x=>x.t.id===id);if(!cur)return;snap();setStatus(t,d,cur.status==='done'?'open':'done');save();render();if(cur.status!=='done')toast('Marked done')}
+function skipNext(id,d){const t=getT(id);snap();
+  if(t.type==='once'){const to=addDays(d<today()?today():d,1);(t.moves=t.moves||[]).push({from:t.date,to,at:Date.now()});t.date=to;t.status='open';toast('Moved to '+fmtMed(to))}
+  else{setStatus(t,d,'skipped');toast('Skipped for '+fmtShort(d))}
+  save();render()}
+function moveToday(id){const t=getT(id);snap();(t.moves=t.moves||[]).push({from:t.date,to:today(),at:Date.now()});t.date=today();save();render();toast('Moved to today')}
+function setTime(id,d,time){const t=getT(id);snap();
+  if(t.type==='once'){(t.ext=t.ext||[]).push({from:t.time,to:time,at:Date.now()});t.time=time}
+  else{const k=rk(id,d);S.recs[k]={...(S.recs[k]||{}),time}}
+  save();render();toast('Time set to '+fmtTime(time))}
+function del(id,d){const t=getT(id);snap();
+  if(t.type==='once')S.tasks=S.tasks.filter(x=>x.id!==id);
+  else{const T=today();if(t.date>=T){S.tasks=S.tasks.filter(x=>x.id!==id)}else t.deleted=T}
+  save();render();toast('Deleted')}
+function pauseToggle(id){const t=getT(id);snap();t.gaps=t.gaps||[];const g=t.gaps.find(g=>!g[1]);
+  if(g){g[1]=addDays(today(),-1);if(g[1]<g[0])t.gaps=t.gaps.filter(x=>x!==g);toast('Resumed')}
+  else{t.gaps.push([today(),null]);toast('Paused')}
+  save();render()}
+const isPaused=t=>(t.gaps||[]).some(g=>!g[1]);
+
+/* ---------- render: today ---------- */
+let viewD=today(),view='today';
+function taskRow(i,d,opts={}){
+  const t=i.t,cls=`task p${t.pri} ${i.status}`;
+  const meta=[];
+  if(i.time)meta.push(`${ICON.clock}${fmtTime(i.time)}`);
+  if(t.type==='rec')meta.push(`${ICON.rep}Daily${t.days.length===7?'':' · '+t.days.map(x=>DOW[x]).join(' ')}`.replace('Daily · ',''));
+  if(i.status==='skipped')meta.push('<span class="tag">Skipped</span>');
+  if(i.status==='missed'&&t.type==='rec')meta.push('<span class="tag" style="color:var(--hi)">Missed</span>');
+  if(opts.overdue)meta.push(`<span class="tag" style="color:var(--hi)">From ${fmtShort(t.date)}</span>`);
+  if(t.notes)meta.push(`${ICON.note}${esc(t.notes.length>40?t.notes.slice(0,40)+'…':t.notes)}`);
+  return `<div class="${cls}">
+    <button class="chk" data-tog="${t.id}" data-d="${d}" aria-label="Mark done">${ICON.check}</button>
+    <div class="tb"><div class="tt">${esc(t.title)}</div>${meta.length?`<div class="meta">${meta.join('<span>·</span>')}</div>`:''}</div>
+    ${opts.overdue?`<button class="btn sm sec" style="background:var(--bg)" data-mvt="${t.id}">Today</button>`:''}
+    <button class="more" data-act="${t.id}" data-d="${d}" aria-label="More actions">${ICON.dots}</button></div>`;
+}
+function renderToday(){
+  const T=today(),d=viewD;
+  $('#dTitle').textContent=d===T?'Today':d===addDays(T,1)?'Tomorrow':d===addDays(T,-1)?'Yesterday':fmtLong(d);
+  $('#dSub').textContent=parse(d).toLocaleDateString(undefined,{weekday:d===T||Math.abs(parse(d)-parse(T))<2*864e5?'long':undefined,day:'numeric',month:'long',year:'numeric'});
+  $('#todayChip').classList.toggle('on',d===T);renderCal();
+  const list=sortI(instances(d));
+  const done=list.filter(x=>x.status==='done').length,n=list.length;
+  $('#ringTxt').textContent=`${done}/${n}`;$('#ringArc').style.strokeDashoffset=169.6*(1-(n?done/n:0));
+  // overdue (only on today)
+  let ov='';
+  if(d===T){const o=S.tasks.filter(t=>t.type==='once'&&!t.deleted&&t.status!=='done'&&t.date<T).sort((a,b)=>a.pri-b.pri);
+    if(o.length)ov=`<h2>Overdue <button class="btn sm sec" id="mvAll">Move all to today</button></h2><div class="list">${o.map(t=>taskRow({t,status:'missed',time:t.time},t.date,{overdue:true})).join('')}</div>`}
+  $('#overdue').innerHTML=ov;
+  const mv=$('#mvAll');if(mv)mv.onclick=()=>{snap();for(const t of S.tasks)if(t.type==='once'&&!t.deleted&&t.status!=='done'&&t.date<T){(t.moves=t.moves||[]).push({from:t.date,to:T,at:Date.now()});t.date=T}save();render();toast('Moved to today')};
+  const open=list.filter(x=>x.status==='open'||x.status==='missed'),rest=list.filter(x=>!(x.status==='open'||x.status==='missed'));
+  let h='';
+  if(!n)h=`<h2>Tasks</h2><div class="empty"><b>${d<T?'Nothing was planned':'Nothing planned yet'}</b>Tap + to add a task for ${fmtMed(d)}.</div>`;
+  else{
+    if(open.length)h+=`<h2>${d<T?'Not completed':'To do'} · ${open.length}</h2><div class="list">${open.map(i=>taskRow(i,d)).join('')}</div>`;
+    if(rest.length)h+=`<h2>Done &amp; skipped · ${rest.length}</h2><div class="list">${rest.map(i=>taskRow(i,d)).join('')}</div>`;
+  }
+  $('#dayList').innerHTML=h;
+}
+
+/* ---------- calendar ---------- */
+let calOpen=false;try{calOpen=localStorage.getItem(KEY+'.cal')==='1'}catch(e){}
+let calAnchor=viewD.slice(0,8)+'01';
+const monStart=s=>addDays(s,-((dow(s)+6)%7));
+function renderCal(){
+  const T=today();$('#cal').classList.toggle('open',calOpen);
+  $('#calToggle').setAttribute('aria-label',calOpen?'Show one week':'Show full month');
+  let start,count,month;
+  if(calOpen){const f=calAnchor;month=f.slice(0,7);start=monStart(f);const dim=new Date(+f.slice(0,4),+f.slice(5,7),0).getDate();const off=(dow(f)+6)%7;count=Math.ceil((off+dim)/7)*7}
+  else{start=monStart(viewD);count=7;month=viewD.slice(0,7)}
+  $('#calTitle').textContent=parse(month+'-01').toLocaleDateString(undefined,{month:innerWidth<400?'short':'long',year:'numeric'});
+  let h='';
+  for(let k=0;k<count;k++){const d=addDays(start,k),sc=dayScore(d);
+    let dot='';if(sc.n)dot=sc.done===sc.n?'ok':d<T?'miss':'pend';
+    if(d===T&&S.tasks.some(t=>t.type==='once'&&!t.deleted&&t.status!=='done'&&t.date<T))dot=dot||'pend';
+    const cls=['cd',calOpen&&d.slice(0,7)!==month?'out':'',d===T?'today':'',d===viewD?'sel':''].join(' ');
+    h+=`<button class="${cls}" data-day-pick="${d}" aria-label="${fmtMed(d)}${sc.n?', '+sc.done+' of '+sc.n+' done':''}">${parse(d).getDate()}<i class="${dot}"></i></button>`}
+  $('#calGrid').innerHTML=h;
+}
+$('#calDow').innerHTML=['Mo','Tu','We','Th','Fr','Sa','Su'].map(x=>`<span>${x}</span>`).join('');
+$('#calGrid').addEventListener('click',e=>{const b=e.target.closest('[data-day-pick]');if(b){pickDay(b.dataset.dayPick)}});
+function pickDay(d){viewD=d;calAnchor=d.slice(0,8)+'01';render()}
+$('#calToggle').onclick=()=>{calOpen=!calOpen;calAnchor=viewD.slice(0,8)+'01';try{localStorage.setItem(KEY+'.cal',calOpen?'1':'0')}catch(e){}renderCal()};
+$('#calPrev').onclick=()=>{if(calOpen){const d=parse(calAnchor);d.setMonth(d.getMonth()-1);calAnchor=iso(d);renderCal()}else pickDay(addDays(viewD,-7))};
+$('#calNext').onclick=()=>{if(calOpen){const d=parse(calAnchor);d.setMonth(d.getMonth()+1);calAnchor=iso(d);renderCal()}else pickDay(addDays(viewD,7))};
+
+/* ---------- render: recurring ---------- */
+function recStats(t){const T=today();let streak=0,d=T;
+  const cur=S.recs[rk(t.id,T)];if(!(cur&&cur.s==='done'))d=addDays(T,-1);
+  for(let k=0;k<400;k++){if(d<t.date)break;if(recOn(t,d)){const r=S.recs[rk(t.id,d)];if(r&&r.s==='done')streak++;else if(r&&r.s==='skipped'){}else break}d=addDays(d,-1)}
+  let n=0,ok=0;for(let k=1;k<=30;k++){const x=addDays(T,-k);if(x<t.date)break;if(recOn(t,x)){n++;const r=S.recs[rk(t.id,x)];if(r&&r.s==='done')ok++}}
+  return{streak,rate:n?Math.round(ok/n*100):null}}
+function renderRec(){
+  const R=S.tasks.filter(t=>t.type==='rec'&&!t.deleted).sort((a,b)=>a.pri-b.pri||(a.time||'99').localeCompare(b.time||'99'));
+  if(!R.length){$('#recList').innerHTML='<div class="empty"><b>No recurring tasks</b>Add one with + and choose "Recurring": workouts, reading, meds, a daily post.</div>';return}
+  $('#recList').innerHTML='<div class="list">'+R.map(t=>{const s=recStats(t),p=isPaused(t);
+    return `<div class="task p${t.pri}" style="${p?'opacity:.6':''}"><div class="tb" style="padding:4px 0"><div class="tt">${esc(t.title)}</div>
+    <div class="meta"><span>${t.days.length===7?'Every day':t.days.length===5&&!t.days.includes(0)&&!t.days.includes(6)?'Weekdays':t.days.map(x=>DOW[x]).join(' ')}</span>${t.time?`<span>·</span><span>${fmtTime(t.time)}</span>`:''}<span>·</span><span>${PRI[t.pri]}</span></div>
+    <div class="meta"><span>Streak <b style="color:var(--ink)">${s.streak}</b></span><span>·</span><span>30-day rate <b style="color:var(--ink)">${s.rate==null?'n/a':s.rate+'%'}</b></span>${p?'<span class="tag">Paused</span>':''}</div></div>
+    <button class="more" data-ract="${t.id}" aria-label="Actions">${ICON.dots}</button></div>`}).join('')+'</div>';
+}
+
+/* ---------- render: history ---------- */
+let histDays=14;
+function renderHist(){
+  const T=today();
+  // streak of fully-completed days
+  let st=0,d=T;const s0=dayScore(T);if(!(s0.n&&s0.done===s0.n))d=addDays(T,-1);
+  for(let k=0;k<730;k++){const s=dayScore(d);if(!s.n){d=addDays(d,-1);if(!S.tasks.some(t=>t.date<=d))break;continue}if(s.done===s.n){st++;d=addDays(d,-1)}else break}
+  let n7=0,d7=0;for(let k=0;k<7;k++){const s=dayScore(addDays(T,-k));n7+=s.n;d7+=s.done}
+  let all=0;for(const t of S.tasks)if(t.type==='once'&&t.status==='done')all++;for(const k in S.recs)if(S.recs[k].s==='done')all++;
+  $('#stats').innerHTML=`<div class="stat"><b>${n7?Math.round(d7/n7*100):0}%</b><span>Done, last 7 days</span></div><div class="stat"><b>${st}</b><span>Perfect-day streak</span></div><div class="stat"><b>${all}</b><span>Tasks completed</span></div>`;
+  let b='';for(let k=0;k<14;k++){const x=addDays(T,-k),s=dayScore(x),p=s.n?Math.round(s.done/s.n*100):0;
+    b+=`<div class="bar"><span>${k===0?'Today':DOW[dow(x)]+' '+parse(x).getDate()}</span><i><u style="width:${p}%"></u></i><em>${s.n?s.done+'/'+s.n:'–'}</em></div>`}
+  $('#bars').innerHTML=b;
+  let h='',shown=0;
+  for(let k=0;k<histDays;k++){const x=addDays(T,-k);const items=sortI([...instances(x),...movedFrom(x)]);if(!items.length)continue;shown++;
+    const s=dayScore(x);
+    h+=`<div class="day"><h4>${k===0?'Today':k===1?'Yesterday':fmtMed(x)}<span>${s.done}/${s.n} done</span></h4>${items.map(i=>`<div class="hl"><span class="s ${i.status}">${{done:'Done',missed:'Missed',skipped:'Skipped',moved:'Moved',open:'Pending'}[i.status]}</span><span>${esc(i.t.title)}${i.to?` <span style="color:var(--mute)">→ ${fmtShort(i.to)}</span>`:''}${i.t.type==='rec'?' <span style="color:var(--mute)">(recurring)</span>':''}</span></div>`).join('')}</div>`}
+  $('#days').innerHTML=h||'<div class="empty"><b>No history yet</b>Your completed, skipped and missed tasks will show up here day by day.</div>';
+  const oldest=S.tasks.reduce((m,t)=>t.date<m?t.date:m,T);
+  $('#moreDays').style.display=addDays(T,-histDays)>oldest?'':'none';
+}
+function render(){renderToday();if(view==='rec')renderRec();if(view==='hist')renderHist()}
+
+/* ---------- sheets ---------- */
+let openSheet=null;
+function show(id){closeSheet(true);$('#toast').classList.remove('on');openSheet=$(id);openSheet.classList.add('on');$('#scrim').classList.add('on')}
+function closeSheet(quiet){if(openSheet)openSheet.classList.remove('on');openSheet=null;if(!quiet)$('#scrim').classList.remove('on')}
+$('#scrim').onclick=()=>closeSheet();
+document.addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeSheet()});
+
+/* add / edit */
+let editId=null,fType='once',fPri=2,fDays=[0,1,2,3,4,5,6];
+$('#fDays').innerHTML=[1,2,3,4,5,6,0].map(i=>`<button type="button" data-day="${i}">${DOW[i].slice(0,2)}</button>`).join('');
+function paintForm(){
+  $$('#fPri button').forEach(b=>b.classList.toggle('on',+b.dataset.v===fPri));
+  $$('#fType button').forEach(b=>b.classList.toggle('on',b.dataset.v===fType));
+  $$('#fDays button').forEach(b=>b.classList.toggle('on',fDays.includes(+b.dataset.day)));
+  $('#recBox').style.display=fType==='rec'?'':'none';$('#dateLbl').textContent=fType==='rec'?'Starts on':'Date';
+}
+$('#fDate').onchange=e=>{if(!editId&&e.target.value)$('#eTitle').textContent='New task · '+fmtMed(e.target.value)};
+$('#fPri').onclick=e=>{const b=e.target.closest('button');if(b){fPri=+b.dataset.v;paintForm()}};
+$('#fType').onclick=e=>{const b=e.target.closest('button');if(b&&!(editId)){fType=b.dataset.v;paintForm()}};
+$('#fDays').onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=+b.dataset.day;fDays=fDays.includes(v)?fDays.filter(x=>x!==v):[...fDays,v];paintForm()};
+$('#recBox').addEventListener('click',e=>{const p=e.target.dataset.preset;if(p){fDays=p==='all'?[0,1,2,3,4,5,6]:p==='wk'?[1,2,3,4,5]:[0,6];paintForm()}});
+function openEdit(id){
+  editId=id||null;const t=id&&getT(id);
+  $('#eTitle').textContent=t?'Edit task':'New task · '+fmtMed(viewD);
+  $('#fTitle').value=t?t.title:'';$('#fNotes').value=t?t.notes||'':'';$('#fTime').value=t?t.time||'':'';
+  $('#fDate').value=t?t.date:viewD;
+  fType=t?t.type:'once';fPri=t?t.pri:2;fDays=t&&t.days?[...t.days]:[0,1,2,3,4,5,6];
+  $$('#fType button').forEach(b=>b.disabled=!!t);
+  paintForm();show('#sEdit');setTimeout(()=>{if(!t)$('#fTitle').focus()},250);
+}
+$('#eForm').onsubmit=e=>{e.preventDefault();
+  const title=$('#fTitle').value.trim();if(!title)return;
+  if(fType==='rec'&&!fDays.length){toast('Pick at least one day',false);return}
+  snap();
+  const data={title,notes:$('#fNotes').value.trim(),pri:fPri,time:$('#fTime').value,date:$('#fDate').value||today()};
+  if(editId){const t=getT(editId);Object.assign(t,data);if(t.type==='rec')t.days=[...fDays].sort()}
+  else{if(fType==='once'){viewD=data.date;calAnchor=viewD.slice(0,8)+'01'}S.tasks.push({id:uid(),type:fType,...data,days:fType==='rec'?[...fDays].sort():undefined,status:'open',created:Date.now()})}
+  save();closeSheet();render();toast(editId?'Saved':'Task added');
+};
+
+/* task action sheet */
+let actId=null,actD=null;
+function openAct(id,d){
+  actId=id;actD=d;const t=getT(id),i=instances(d).find(x=>x.t.id===id)||{time:t.time,status:t.status};
+  $('#aTitle').textContent=t.title;
+  $('#aMeta').textContent=[fmtMed(d),i.time?fmtTime(i.time):'No time set',PRI[t.pri]+' priority',t.type==='rec'?'Recurring':null,t.notes||null].filter(Boolean).join(' · ');
+  $('#aTime').value=i.time||'';
+  const L=[];
+  if(i.status==='skipped')L.push(['unskip',ICON.undo,'Un-skip']);
+  else if(i.status!=='done')L.push(['skip',ICON.next,t.type==='rec'?'Skip today':'Skip to next day']);
+  L.push(['edit',ICON.edit,t.type==='rec'?'Edit recurring task':'Edit']);
+  if(t.type==='rec')L.push(['pause',isPaused(t)?ICON.play:ICON.pause,isPaused(t)?'Resume':'Pause']);
+  L.push(['del',ICON.del,t.type==='rec'?'Delete (keeps history)':'Delete','red']);
+  $('#aList').innerHTML=L.map(([k,ic,txt,c])=>`<button data-a="${k}" class="${c||''}">${ic}${txt}</button>`).join('');
+  show('#sAct');
+}
+$('#sAct').addEventListener('click',e=>{
+  const x=e.target.closest('[data-ext]');
+  if(x){const i=instances(actD).find(z=>z.t.id===actId);const cur=i?i.time:getT(actId).time;setTime(actId,actD,addMin(cur,+x.dataset.ext));closeSheet();return}
+  const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a,id=actId,d=actD;closeSheet();
+  if(k==='skip')skipNext(id,d);
+  if(k==='unskip'){snap();setStatus(getT(id),d,'open');save();render()}
+  if(k==='edit')setTimeout(()=>openEdit(id),50);
+  if(k==='pause')pauseToggle(id);
+  if(k==='del')del(id,d);
+});
+$('#aSetTime').onclick=()=>{const v=$('#aTime').value;if(v){setTime(actId,actD,v);closeSheet()}};
+
+/* recurring actions reuse sheet for today */
+document.addEventListener('click',e=>{
+  const tg=e.target.closest('[data-tog]');if(tg){toggle(tg.dataset.tog,tg.dataset.d);return}
+  const ac=e.target.closest('[data-act]');if(ac){openAct(ac.dataset.act,ac.dataset.d);return}
+  const mt=e.target.closest('[data-mvt]');if(mt){moveToday(mt.dataset.mvt);return}
+  const ra=e.target.closest('[data-ract]');if(ra){openAct(ra.dataset.ract,today());return}
+});
+
+/* nav */
+function go(v){view=v;$$('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));if(v==='hist')histDays=14;render();scrollTo(0,0)}
+$$('nav.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.v));
+$('#fab').onclick=()=>openEdit();
+$('#todayChip').onclick=()=>pickDay(today());
+$('#moreDays').onclick=()=>{histDays+=30;renderHist()};
+/* swipe between days */
+let sx=null;$('#v-today').addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});
+$('#v-today').addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>80&&!openSheet&&!e.target.closest('.cal'))pickDay(addDays(viewD,dx<0?1:-1))});
+
+/* backup */
+let textMode='copy';
+function copyText(txt){const ta=$('#tArea');ta.value=txt;ta.select();let ok=false;try{if(window.Android&&Android.copy){Android.copy(txt);ok=true}else ok=document.execCommand('copy')}catch(e){}
+  if(navigator.clipboard)navigator.clipboard.writeText(txt).then(()=>{$('#tNote').textContent='Copied. Paste it somewhere safe.'}).catch(()=>{});
+  $('#tNote').textContent=ok?'Copied. Paste it somewhere safe.':'Select all the text above and copy it.'}
+$('#bkCopy').onclick=()=>{textMode='copy';$('#tTitle').textContent='Backup';$('#tGo').textContent='Copy';$('#tArea').value=JSON.stringify(S);$('#tArea').readOnly=true;$('#tNote').textContent='';show('#sText')};
+$('#bkRestore').onclick=()=>{textMode='restore';$('#tTitle').textContent='Restore backup';$('#tGo').textContent='Restore';$('#tArea').value='';$('#tArea').readOnly=false;$('#tNote').textContent='Paste a backup here. It replaces everything currently in the app.';show('#sText')};
+$('#tGo').onclick=()=>{if(textMode==='copy'){copyText(JSON.stringify(S));return}
+  try{const d=JSON.parse($('#tArea').value);if(!Array.isArray(d.tasks))throw 0;snap();S={v:1,tasks:d.tasks,recs:d.recs||{}};save();closeSheet();render();toast('Backup restored')}catch(e){$('#tNote').textContent="That doesn't look like a planner backup."}};
+let confirmFn=null;
+function confirmBox(t,b,fn){$('#cTitle').textContent=t;$('#cBody').textContent=b;confirmFn=fn;show('#sConfirm')}
+$('#cGo').onclick=()=>{closeSheet();confirmFn&&confirmFn()};
+$('#wipe').onclick=()=>confirmBox('Erase everything?','All tasks and history will be deleted. Copy a backup first if you might want them back.',()=>{snap();S={v:1,tasks:[],recs:{}};save();render();toast('Erased')});
+
+/* Android back button hook (called from the native wrapper) */
+window.onAndroidBack=()=>{if(openSheet){closeSheet();return true}if(view!=='today'){go('today');return true}if(viewD!==today()){pickDay(today());return true}return false};
+
+/* refresh at midnight / when app returns */
+let lastDay=today();
+function tick(){const T=today();if(T!==lastDay){if(viewD===lastDay){viewD=T;calAnchor=T.slice(0,8)+'01'}lastDay=T;render()}}
+setInterval(tick,60000);addEventListener('resize',()=>renderCal());document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+
+load();if(!storageOK)$('#warn').style.display='block';
+render();
+}
+</script>
+</body>
+</html>
